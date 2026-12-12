@@ -131,6 +131,43 @@ public final class ChromeLogin {
         Files.writeString(dir.resolve("chrome-path.txt"), chrome.toString());
     }
 
+    public static boolean isFlatpak() {
+        return !isWindows() && Files.exists(Path.of("/.flatpak-info"));
+    }
+
+    public static boolean canSpawnOnHost() {
+        if (!isFlatpak()) return true;
+        return runFlatpakCheck("true");
+    }
+
+    private static boolean isHostExecutable(Path path) {
+        return runFlatpakCheck("test", "-f", path.toString(), "-a", "-x", path.toString());
+    }
+
+    private static boolean runFlatpakCheck(String... command) {
+        try {
+            var full = new java.util.ArrayList<String>(command.length + 3);
+            full.add("flatpak-spawn");
+            full.add("--host");
+            full.add("--directory=/");
+            java.util.Collections.addAll(full, command);
+            Process check = new ProcessBuilder(full)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            if (!check.waitFor(3, TimeUnit.SECONDS)) {
+                check.destroyForcibly();
+                return false;
+            }
+            return check.exitValue() == 0;
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     public static Path executable(String value) {
         try {
             value = value.strip();
@@ -142,7 +179,10 @@ public final class ChromeLogin {
                     && path.toString().endsWith(".app")) {
                 path = path.resolve("Contents/MacOS/Google Chrome");
             }
-            return path.isAbsolute() && Files.isRegularFile(path) && Files.isExecutable(path) ? path : null;
+            if (!path.isAbsolute()) return null;
+            if (Files.isRegularFile(path) && Files.isExecutable(path)) return path;
+            if (isFlatpak() && isHostExecutable(path)) return path;
+            return null;
         } catch (InvalidPathException invalid) {
             return null;
         }

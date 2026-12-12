@@ -11,6 +11,7 @@
   "tiktokmod.loading": "Opening TikTok…",
   "tiktokmod.network": "TikTok could not be loaded. Hide and reopen the phone to retry.",
   "tiktokmod.runtime": "Enter the full path to the Chrome executable.",
+  "tiktokmod.flatpak_permission": "Flatpak sandbox blocks Chrome. Run: flatpak override --user --talk-name=org.freedesktop.Flatpak <launcher-id>, then restart your launcher.",
   "tiktokmod.failed": "Chromium stopped. See tiktokmod/browser.log.",
   "tiktokmod.sign_in": "Sign in to TikTok",
   "tiktokmod.login_failed": "Could not finish Chrome sign-in. See tiktokmod/login.log.",

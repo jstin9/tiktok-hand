@@ -11,6 +11,7 @@
   "tiktokmod.loading": "Открывается TikTok…",
   "tiktokmod.network": "Не удалось загрузить TikTok. Скройте и снова откройте телефон.",
   "tiktokmod.runtime": "Укажите полный путь к исполняемому файлу Chrome.",
+  "tiktokmod.flatpak_permission": "Песочница Flatpak блокирует Chrome. Выполни: flatpak override --user --talk-name=org.freedesktop.Flatpak <id-лаунчера> и перезапусти лаунчер.",
   "tiktokmod.failed": "Chromium остановился. Подробности в tiktokmod/browser.log.",
   "tiktokmod.sign_in": "Войти в TikTok",
   "tiktokmod.login_failed": "Не удалось завершить вход через Chrome. Подробности в tiktokmod/login.log.",

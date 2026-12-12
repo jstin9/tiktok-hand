@@ -79,6 +79,10 @@ final class ChromeConnection implements AutoCloseable {
             command.addAll(List.of(Path.of(System.getProperty("java.home"), "bin", "java.exe").toString(),
                     "-cp", System.getProperty("java.class.path"), WindowsChromePipe.class.getName()));
         } else {
+            if (ChromeLogin.isFlatpak()) {
+                command.addAll(List.of("flatpak-spawn", "--host", "--watch-bus",
+                        "--directory=" + System.getProperty("user.home", "/")));
+            }
             // Duplicate the original stdin/stdout before disconnecting Chrome's ordinary streams.
             command.addAll(List.of("/bin/sh", "-c", "exec \"$@\" 3<&0 4>&1 </dev/null >/dev/null", "chrome-pipe"));
         }

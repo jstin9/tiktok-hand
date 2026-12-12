@@ -95,7 +95,9 @@ final class ChromeSetupScreen extends Screen {
     private void confirm() {
         Path selected = ChromeLogin.executable(path.getValue().strip());
         if (selected == null) {
-            error = Component.translatable("tiktokmod.runtime");
+            error = ChromeLogin.isFlatpak() && !ChromeLogin.canSpawnOnHost()
+                    ? Component.translatable("tiktokmod.flatpak_permission")
+                    : Component.translatable("tiktokmod.runtime");
             return;
         }
         if (editing) {
