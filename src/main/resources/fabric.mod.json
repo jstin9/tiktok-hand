@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "tiktokmod",
+  "version": "${version}",
+  "name": "Tiktok Hand",
+  "description": "A client-side off-hand smartphone with an isolated TikTok browser powered by your local Chrome installation.",
+  "authors": [
+    "jstn9"
+  ],
+  "contributors": [
+    "Kelni",
+    "Peas4nt"
+  ],
+  "contact": {
+    "homepage": "https://github.com/jstin9/tiktok-hand",
+    "sources": "https://github.com/jstin9/tiktok-hand",
+    "issues": "https://github.com/jstin9/tiktok-hand/issues"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.jstn9.tiktokmod.client.TiktokmodClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "tiktokmod.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}",
+    "java": ">=25"
+  }
+}

@@ -1,0 +1,60 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.4'
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+base { archivesName = project.archives_base_name }
+
+loom {
+    splitEnvironmentSourceSets()
+    mods {
+        tiktokmod {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+processResources {
+    def versions = [version: version, minecraft_version: minecraft_version, loader_version: loader_version]
+    inputs.properties(versions)
+    filesMatching('fabric.mod.json') { expand(versions) }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+jar { from('LICENSE.txt') }
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = project.archives_base_name
+            from components.java
+        }
+    }
+}
+
+tasks.register('tiktokLogin', JavaExec) {
+    group = 'application'
+    description = 'Open TikTok sign-in with the development client phone profile'
+    dependsOn tasks.named('compileClientJava')
+    classpath = sourceSets.client.output.classesDirs
+    mainClass = 'com.jstn9.tiktokmod.browser.ChromeLogin'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    args layout.projectDirectory.dir('run/tiktokmod').asFile.absolutePath
+}
