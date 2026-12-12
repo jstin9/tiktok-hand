@@ -17,6 +17,7 @@
     "issues": "https://github.com/jstin9/tiktok-hand/issues"
   },
   "license": "MIT",
+  "icon": "assets/tiktokmod/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
