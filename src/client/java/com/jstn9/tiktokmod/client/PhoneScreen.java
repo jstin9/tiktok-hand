@@ -4,6 +4,7 @@ import com.jstn9.tiktokmod.browser.BrowserEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.input.CharacterEvent;
@@ -14,7 +15,10 @@ import net.minecraft.network.chat.Component;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import static com.jstn9.tiktokmod.browser.PhoneConfig.*;
 import static com.mojang.blaze3d.platform.InputConstants.*;
@@ -23,9 +27,17 @@ import static java.awt.event.KeyEvent.*;
 final class PhoneScreen extends Screen {
     private static final Component SIGN_IN = Component.translatable("tiktokmod.sign_in");
     private static final Component CANCEL_LOGIN = Component.translatable("tiktokmod.login_cancel");
+    private static final Component PANEL_TITLE = Component.translatable("tiktokmod.panel_title");
+    private static final Component SETTINGS_OPEN = Component.translatable("tiktokmod.settings");
+    private static final Component SETTINGS_CLOSE = Component.translatable("tiktokmod.settings_close");
 
     private int left, top, w, h, bezel, buttons, mouseX, mouseY;
-    private Button login, clearSession, chromePath, reload, decoder;
+    private int panelX, panelY, panelW, panelH;
+    private boolean widePanel, settingsOverlayOpen, settingsDirty;
+    private Button login, clearSession, chromePath, reload, decoder, settingsToggle, stabilizeButton, caseButton, resetHand;
+    private PhoneSlider volumeSlider, scaleSlider, offsetXSlider, offsetYSlider;
+    private List<PhoneSlider> sliders = List.of();
+    private PhoneSlider activeSlider;
     private boolean hovering;
     private String cachedStatus = "";
     private Component cachedStatusText;
@@ -35,6 +47,17 @@ final class PhoneScreen extends Screen {
     PhoneScreen() { super(Component.translatable("key.category.tiktokmod.phone")); }
 
     @Override protected void init() {
+        float scale = Math.min((width - 4) / BODY_WIDTH_MM, (height - 66) / BODY_HEIGHT_MM);
+        bezel = Math.max(1, Math.round(scale * BEZEL_MM));
+        h = Math.max(1, Math.round(scale * (BODY_HEIGHT_MM - 2 * BEZEL_MM)));
+        w = Math.max(1, Math.round(h * (float) WIDTH / HEIGHT));
+        left = (width - w) / 2;
+        top = 62 + (height - 62 - h) / 2;
+
+        int rightSpace = width - (left + w + bezel);
+        widePanel = rightSpace >= 134;
+        if (widePanel) settingsOverlayOpen = false;
+
         int buttonWidth = Math.min((width - 12) / 2, 150);
         int start = (width - 2 * buttonWidth - 4) / 2;
         int right = start + buttonWidth + 4;
@@ -51,23 +74,144 @@ final class PhoneScreen extends Screen {
         }).bounds(start, 22, buttonWidth, 18).build();
         reload = Button.builder(Component.translatable("tiktokmod.reload"),
                 button -> send(new BrowserEvent(BrowserEvent.RELOAD, 0))).bounds(right, 22, buttonWidth, 18).build();
-        decoder = Button.builder(decoderLabel(), button -> TiktokmodClient.BROWSER.toggleDecoder(
-                FabricLoader.getInstance().getGameDir().resolve("tiktokmod")))
-                .bounds(start, 42, 2 * buttonWidth + 4, 18).build();
-        float scale = Math.min((width - 4) / BODY_WIDTH_MM, (height - 66) / BODY_HEIGHT_MM);
-        bezel = Math.max(1, Math.round(scale * BEZEL_MM));
-        h = Math.max(1, Math.round(scale * (BODY_HEIGHT_MM - 2 * BEZEL_MM)));
-        w = Math.max(1, Math.round(h * (float) WIDTH / HEIGHT));
-        left = (width - w) / 2;
-        top = 62 + (height - 62 - h) / 2;
+        if (widePanel) {
+            decoder = Button.builder(decoderLabel(), button -> TiktokmodClient.BROWSER.toggleDecoder(
+                    FabricLoader.getInstance().getGameDir().resolve("tiktokmod")))
+                    .bounds(start, 42, 2 * buttonWidth + 4, 18).build();
+            settingsToggle = null;
+        } else {
+            int toggleW = Math.min(84, buttonWidth);
+            int decW = 2 * buttonWidth + 4 - toggleW - 4;
+            decoder = Button.builder(decoderLabel(), button -> TiktokmodClient.BROWSER.toggleDecoder(
+                    FabricLoader.getInstance().getGameDir().resolve("tiktokmod")))
+                    .bounds(start, 42, decW, 18).build();
+            settingsToggle = Button.builder(settingsOverlayOpen ? SETTINGS_CLOSE : SETTINGS_OPEN,
+                    button -> settingsOverlayOpen = !settingsOverlayOpen)
+                    .bounds(start + decW + 4, 42, toggleW, 18).build();
+        }
+
+        panelH = 166;
+        if (widePanel) {
+            panelW = Math.min(148, rightSpace - 12);
+            panelX = left + w + bezel + 8;
+            panelY = Math.max(64, top + (h - panelH) / 2);
+        } else {
+            panelW = Math.min(172, width - 16);
+            panelX = (width - panelW) / 2;
+            panelY = Math.max(64, top + (h - panelH) / 2);
+        }
+
+        int sx = panelX + 6;
+        int sw = panelW - 12;
+        int sy = panelY + 18;
+        volumeSlider = new PhoneSlider(sx, sy, sw, 18, PhoneSettings.volume() / 100.0,
+                v -> Component.translatable("tiktokmod.volume", Math.round(v * 100)),
+                v -> {
+                    int pct = (int) Math.round(v * 100);
+                    if (pct != PhoneSettings.volume()) {
+                        PhoneSettings.setVolume(pct);
+                        settingsDirty = true;
+                        send(new BrowserEvent(BrowserEvent.VOLUME, pct));
+                    }
+                });
+        scaleSlider = new PhoneSlider(sx, sy + 20, sw, 18,
+                norm(PhoneSettings.handScale(), PhoneSettings.MIN_SCALE, PhoneSettings.MAX_SCALE),
+                v -> Component.translatable("tiktokmod.hand_scale",
+                        Math.round(denorm(v, PhoneSettings.MIN_SCALE, PhoneSettings.MAX_SCALE) * 100)),
+                v -> {
+                    PhoneSettings.setHandScale(denorm(v, PhoneSettings.MIN_SCALE, PhoneSettings.MAX_SCALE));
+                    settingsDirty = true;
+                });
+        offsetXSlider = new PhoneSlider(sx, sy + 40, sw, 18,
+                norm(PhoneSettings.handOffsetX(), PhoneSettings.MIN_OFFSET_X, PhoneSettings.MAX_OFFSET_X),
+                v -> Component.translatable("tiktokmod.hand_x",
+                        formatOffset(denorm(v, PhoneSettings.MIN_OFFSET_X, PhoneSettings.MAX_OFFSET_X))),
+                v -> {
+                    PhoneSettings.setHandOffsetX(denorm(v, PhoneSettings.MIN_OFFSET_X, PhoneSettings.MAX_OFFSET_X));
+                    settingsDirty = true;
+                });
+        offsetYSlider = new PhoneSlider(sx, sy + 60, sw, 18,
+                norm(PhoneSettings.handOffsetY(), PhoneSettings.MIN_OFFSET_Y, PhoneSettings.MAX_OFFSET_Y),
+                v -> Component.translatable("tiktokmod.hand_y",
+                        formatOffset(denorm(v, PhoneSettings.MIN_OFFSET_Y, PhoneSettings.MAX_OFFSET_Y))),
+                v -> {
+                    PhoneSettings.setHandOffsetY(denorm(v, PhoneSettings.MIN_OFFSET_Y, PhoneSettings.MAX_OFFSET_Y));
+                    settingsDirty = true;
+                });
+        stabilizeButton = Button.builder(stabilizeLabel(), button -> {
+            PhoneSettings.setStabilize(!PhoneSettings.stabilize());
+            PhoneSettings.save();
+            button.setMessage(stabilizeLabel());
+        }).bounds(sx, sy + 82, sw, 18).build();
+        caseButton = Button.builder(caseLabel(), button -> {
+            PhoneSettings.setCaseStyle(PhoneSettings.caseStyle().next());
+            PhoneSettings.save();
+            button.setMessage(caseLabel());
+        }).bounds(sx, sy + 102, sw, 18).build();
+        resetHand = Button.builder(Component.translatable("tiktokmod.hand_reset"), button -> {
+            PhoneSettings.resetHand();
+            settingsDirty = false;
+            scaleSlider.syncValue(norm(PhoneSettings.handScale(), PhoneSettings.MIN_SCALE, PhoneSettings.MAX_SCALE));
+            offsetXSlider.syncValue(norm(PhoneSettings.handOffsetX(), PhoneSettings.MIN_OFFSET_X, PhoneSettings.MAX_OFFSET_X));
+            offsetYSlider.syncValue(norm(PhoneSettings.handOffsetY(), PhoneSettings.MIN_OFFSET_Y, PhoneSettings.MAX_OFFSET_Y));
+        }).bounds(sx, sy + 124, sw, 18).build();
+        sliders = List.of(volumeSlider, scaleSlider, offsetXSlider, offsetYSlider);
+        activeSlider = null;
+
         minecraft.onTextInputFocusChange(this, true);
         send(new BrowserEvent(BrowserEvent.FOCUS, 0));
     }
+
+    private boolean panelVisible() { return widePanel || settingsOverlayOpen; }
+
+    private static double norm(float value, float min, float max) {
+        return Math.clamp((value - min) / (max - min), 0f, 1f);
+    }
+
+    private static float denorm(double unit, float min, float max) {
+        return (float) (min + unit * (max - min));
+    }
+
+    private static String formatOffset(float value) {
+        int units = Math.round(value * 100f);
+        return units > 0 ? "+" + units : Integer.toString(units);
+    }
+
+    private static final class PhoneSlider extends AbstractSliderButton {
+        private final Function<Double, Component> labeler;
+        private final Consumer<Double> applier;
+
+        PhoneSlider(int x, int y, int width, int height, double initial,
+                    Function<Double, Component> labeler, Consumer<Double> applier) {
+            super(x, y, width, height, labeler.apply(initial), initial);
+            this.labeler = labeler;
+            this.applier = applier;
+        }
+
+        void syncValue(double newValue) {
+            this.value = Math.clamp(newValue, 0.0, 1.0);
+            updateMessage();
+        }
+
+        @Override protected void updateMessage() { setMessage(labeler.apply(this.value)); }
+        @Override protected void applyValue() { applier.accept(this.value); }
+    }
     private static final Component CPU_LABEL = Component.translatable("tiktokmod.decoder_cpu");
     private static final Component AUTO_LABEL = Component.translatable("tiktokmod.decoder_auto");
+    private static final Component STABILIZE_ON = Component.translatable("tiktokmod.stabilize_on");
+    private static final Component STABILIZE_OFF = Component.translatable("tiktokmod.stabilize_off");
 
     private Component decoderLabel() {
         return TiktokmodClient.BROWSER.softwareDecode() ? CPU_LABEL : AUTO_LABEL;
+    }
+
+    private static Component stabilizeLabel() {
+        return PhoneSettings.stabilize() ? STABILIZE_ON : STABILIZE_OFF;
+    }
+
+    private static Component caseLabel() {
+        return Component.translatable("tiktokmod.case",
+                Component.translatable("tiktokmod.case." + PhoneSettings.caseStyle().key));
     }
 
     private void confirmClearSession() {
@@ -97,12 +241,27 @@ final class PhoneScreen extends Screen {
         Component decoderText = decoderLabel();
         if (decoder.getMessage() != decoderText) decoder.setMessage(decoderText);
         decoder.extractRenderState(g, x, y, tick);
+        if (settingsToggle != null) {
+            Component toggleText = settingsOverlayOpen ? SETTINGS_CLOSE : SETTINGS_OPEN;
+            if (settingsToggle.getMessage() != toggleText) settingsToggle.setMessage(toggleText);
+            settingsToggle.extractRenderState(g, x, y, tick);
+        }
         login.extractRenderState(g, x, y, tick);
         clearSession.extractRenderState(g, x, y, tick);
         chromePath.extractRenderState(g, x, y, tick);
         reload.extractRenderState(g, x, y, tick);
-        g.fill(left-bezel, top-bezel, left+w+bezel, top+h+bezel, 0xff343840);
-        g.fill(left, top, left+w, top+h, 0xff15171e);
+        var style = PhoneSettings.caseStyle();
+        if (style.neonAccent) {
+            int outer = bezel + 1;
+            g.fill(left - outer, top - outer, left + w + outer, top + h + outer, 0xff161920);
+            g.fill(left - outer, top - outer, left + w + outer, top - outer + 2, 0xff25f4ee);
+            g.fill(left - outer, top - outer, left - outer + 2, top + h + outer, 0xff25f4ee);
+            g.fill(left - outer, top + h + outer - 2, left + w + outer, top + h + outer, 0xfffe2c55);
+            g.fill(left + w + outer - 2, top - outer, left + w + outer, top + h + outer, 0xfffe2c55);
+        } else {
+            g.fill(left - bezel, top - bezel, left + w + bezel, top + h + bezel, style.rim);
+        }
+        g.fill(left, top, left + w, top + h, 0xff15171e);
         boolean frame = TiktokmodClient.updateTexture();
         if (frame && !loggingIn) g.blit(PhoneTexture.ID, left, top, left+w, top+h, 0, 1, 0, 1);
         var status = browser.status();
@@ -114,6 +273,16 @@ final class PhoneScreen extends Screen {
             }
             g.textWithWordWrap(font, cachedStatusText,
                     left+5, height/2-10, Math.max(1, w-10), -1, true);
+        }
+        if (panelVisible()) {
+            int bg = widePanel ? 0xb81a1d24 : 0xeb1a1d24;
+            g.fill(panelX - 1, panelY - 1, panelX + panelW + 1, panelY + panelH + 1, 0xff343840);
+            g.fill(panelX, panelY, panelX + panelW, panelY + panelH, bg);
+            g.textWithWordWrap(font, PANEL_TITLE, panelX + 6, panelY + 5, panelW - 12, -1, true);
+            for (var slider : sliders) slider.extractRenderState(g, x, y, tick);
+            stabilizeButton.extractRenderState(g, x, y, tick);
+            caseButton.extractRenderState(g, x, y, tick);
+            resetHand.extractRenderState(g, x, y, tick);
         }
     }
 
@@ -183,9 +352,22 @@ final class PhoneScreen extends Screen {
 
     @Override public boolean mouseClicked(MouseButtonEvent mouse, boolean twice) {
         if (login.mouseClicked(mouse, twice)) return true;
+        if (settingsToggle != null && settingsToggle.mouseClicked(mouse, twice)) return true;
         if (!TiktokmodClient.BROWSER.busy()
                 && (clearSession.mouseClicked(mouse, twice) || chromePath.mouseClicked(mouse, twice)
                     || decoder.mouseClicked(mouse, twice) || reload.mouseClicked(mouse, twice))) return true;
+        if (panelVisible()) {
+            if (stabilizeButton.mouseClicked(mouse, twice)
+                    || caseButton.mouseClicked(mouse, twice)
+                    || resetHand.mouseClicked(mouse, twice)) return true;
+            for (var slider : sliders) {
+                if (slider.mouseClicked(mouse, twice)) {
+                    activeSlider = slider;
+                    return true;
+                }
+            }
+            if (!widePanel && insidePanel(mouse.x(), mouse.y())) return true;
+        }
         for (var action : PhoneKeys.values()) {
             if (action.binding.matchesMouse(mouse)) { TiktokmodClient.activate(minecraft, action); return true; }
         }
@@ -196,6 +378,15 @@ final class PhoneScreen extends Screen {
     }
 
     @Override public boolean mouseReleased(MouseButtonEvent mouse) {
+        if (activeSlider != null) {
+            activeSlider.mouseReleased(mouse);
+            activeSlider = null;
+            if (settingsDirty) {
+                PhoneSettings.save();
+                settingsDirty = false;
+            }
+            return true;
+        }
         if (mouse.button() < 1 || mouse.button() > 3) return true;
         int mask = InputEvent.getMaskForButton(mouse.button());
         if ((buttons & mask) != 0) {
@@ -212,8 +403,8 @@ final class PhoneScreen extends Screen {
     }
 
     @Override public void mouseMoved(double x, double y) {
-        if (buttons != 0) return; // Minecraft also sends mouseDragged with the active button.
-        boolean inside = inside(x, y);
+        if (buttons != 0 || activeSlider != null) return; // Minecraft also sends mouseDragged with the active button.
+        boolean inside = inside(x, y) && !(!widePanel && settingsOverlayOpen && insidePanel(x, y));
         if (inside || hovering) {
             locate(x, y);
             int type = inside ? MouseEvent.MOUSE_MOVED : MouseEvent.MOUSE_EXITED;
@@ -223,6 +414,10 @@ final class PhoneScreen extends Screen {
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (activeSlider != null) {
+            activeSlider.mouseDragged(event, dx, dy);
+            return true;
+        }
         int button = event.button();
         if (button >= 1 && button <= 3 && (buttons & InputEvent.getMaskForButton(button)) != 0) {
             mouse(MouseEvent.MOUSE_DRAGGED, event, 0);
@@ -232,12 +427,16 @@ final class PhoneScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (!widePanel && settingsOverlayOpen && insidePanel(x, y)) return true;
         if (inside(x,y) && dy != 0) {
             locate(x, y);
             int amount = (int) -Math.copySign(Math.max(1, Math.round(Math.abs(dy))), dy);
             send(new BrowserEvent(BrowserEvent.WHEEL, mouseX, mouseY, amount, buttons, 0, 0));
         }
         return true;
+    }
+    private boolean insidePanel(double x, double y) {
+        return x >= panelX && x < panelX + panelW && y >= panelY && y < panelY + panelH;
     }
     private boolean inside(double x, double y) { return x >= left && x < left+w && y >= top && y < top+h; }
     private void locate(double x, double y) {
@@ -247,6 +446,10 @@ final class PhoneScreen extends Screen {
     private static void send(BrowserEvent e) { TiktokmodClient.BROWSER.send(e); }
 
     @Override public void removed() {
+        if (settingsDirty) {
+            PhoneSettings.save();
+            settingsDirty = false;
+        }
         for (int key : heldKeys) send(new BrowserEvent(BrowserEvent.KEY, KEY_RELEASED, key, 0, 0, 0, 0));
         for (int i = 1; i <= 3; i++) {
             if ((buttons & InputEvent.getMaskForButton(i)) != 0)

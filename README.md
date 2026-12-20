@@ -54,9 +54,10 @@ All keybinds can be customized in Minecraft's standard **Controls** menu:
 | `Mouse 4` / `Mouse 5` | Next / previous video |
 | `P` | Play / pause |
 | `M` | Mute / unmute |
+| `K` | Like video |
 | `Esc` | Close interactive screen and return to game |
 
-Inside `F9`, you also have quick controls for **Sign in / Cancel sign-in**, **Clear session**, **Chrome path**, **Reload TikTok**, and **Video decoder mode** (CPU by default or automatic/hardware).
+Inside `F9`, you also have quick controls for **Sign in / Cancel sign-in**, **Clear session**, **Chrome path**, **Reload TikTok**, **Video decoder mode** (CPU by default or automatic/hardware), plus a side panel for **Volume**, **Hand size / position**, **Optical Stabilization** (on by default — keeps the phone steady even with View Bobbing enabled), and **Case Style** (`Graphite`, `Obsidian`, `Silver`, `Gold`, `Diamond`, `TikTok Neon`).
 
 ---
 
@@ -110,7 +111,7 @@ The compiled JAR is placed in `build/libs/`. To run a development client: `./gra
 | `F8` | Показать / скрыть телефон |
 | `F9` | Интерактивный режим (мышь, прокрутка, ввод текста, настройки) |
 | `Mouse 4` / `Mouse 5` | Следующее / предыдущее видео |
-| `P` / `M` | Пауза / звук |
+| `P` / `M` / `K` | Пауза / звук / лайк |
 | `Esc` | Вернуться к игре |
 
 ### Авторы

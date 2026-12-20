@@ -21,27 +21,40 @@ public class TiktokmodClient implements ClientModInitializer {
 
     // Fabric calls this at client startup. Chrome starts when the player first opens the phone.
     @Override public void onInitializeClient() {
+        PhoneSettings.load();
         PhoneKeys.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean inWorld = client.player != null && client.level != null;
-            if (!inWorld && visible) hide(client);
+            if (!inWorld && (visible || PhoneAnimator.isShowing())) {
+                visible = false;
+                PhoneAnimator.resetHidden();
+                setBrowserActive(false);
+            }
             for (var action : PhoneKeys.values()) {
                 while (action.binding.consumeClick()) {
                     if (inWorld && client.gui.screen() == null) activate(client, action);
                 }
             }
-            if (inWorld && visible) {
+            if (!visible && PhoneAnimator.isShowing() && !handVisible()) {
+                PhoneAnimator.step();
+            }
+            if (inWorld && (visible || PhoneAnimator.isShowing())) {
                 boolean drawn = client.gui.screen() instanceof PhoneScreen
                         || (handVisible() && System.nanoTime() - lastDraw < 250_000_000L);
                 setBrowserActive(drawn);
-                String status = BROWSER.status();
-                if (!status.isEmpty() && !status.equals(lastStatus))
-                    client.gui.hud.setOverlayMessage(Component.translatable("tiktokmod." + status), false);
-                lastStatus = status;
+                if (visible) {
+                    String status = BROWSER.status();
+                    if (!status.isEmpty() && !status.equals(lastStatus))
+                        client.gui.hud.setOverlayMessage(Component.translatable("tiktokmod." + status), false);
+                    lastStatus = status;
+                }
+            } else if (inWorld) {
+                setBrowserActive(false);
             }
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             visible = false;
+            PhoneAnimator.resetHidden();
             BROWSER.close();
             TEXTURE.close();
         });
@@ -64,6 +77,7 @@ public class TiktokmodClient implements ClientModInitializer {
                 }
                 BROWSER.selectChrome(chrome);
                 visible = true;
+                PhoneAnimator.setTarget(true);
                 lastDraw = System.nanoTime();
                 setBrowserActive(true);
                 lastStatus = "";
@@ -73,17 +87,26 @@ public class TiktokmodClient implements ClientModInitializer {
                 else client.gui.setScreen(new PhoneScreen());
             }
         } else if (visible) {
+            if (action == PhoneKeys.NEXT) PhoneAnimator.triggerSwipe(1);
+            else if (action == PhoneKeys.PREVIOUS) PhoneAnimator.triggerSwipe(-1);
+            else if (action == PhoneKeys.LIKE) PhoneAnimator.triggerLike();
             BROWSER.send(new BrowserEvent(BrowserEvent.TAP_KEY, action.browserKey));
         }
     }
     private static void hide(Minecraft client) {
         visible = false;
-        if (client.gui.screen() instanceof PhoneScreen screen) screen.onClose();
-        setBrowserActive(false);
+        PhoneAnimator.setTarget(false);
+        if (client.gui.screen() instanceof PhoneScreen screen) {
+            screen.onClose();
+        }
+        if (client.player == null || client.level == null || !client.options.getCameraType().isFirstPerson()) {
+            PhoneAnimator.resetHidden();
+            setBrowserActive(false);
+        }
     }
     public static boolean handVisible() {
         Minecraft game = Minecraft.getInstance();
-        return visible && game.player != null && game.gui.screen() == null
+        return PhoneAnimator.isShowing() && game.player != null && game.gui.screen() == null
                 && game.options.getCameraType().isFirstPerson() && !game.player.isScoping();
     }
     private static void setBrowserActive(boolean active) {
@@ -105,7 +128,8 @@ public class TiktokmodClient implements ClientModInitializer {
     }
 
     static boolean updateTexture() {
-        if (!visible || !(Minecraft.getInstance().gui.screen() instanceof PhoneScreen || handVisible())) return false;
+        if (!(visible || PhoneAnimator.isShowing())
+                || !(Minecraft.getInstance().gui.screen() instanceof PhoneScreen || handVisible())) return false;
         lastDraw = System.nanoTime();
         return TEXTURE.update(BROWSER.frames());
     }

@@ -7,7 +7,7 @@ import java.io.IOException;
 // Only local stdin carries input. Fixed-size messages (plus length-prefixed cookies), no text logs.
 public record BrowserEvent(int kind, int a, int b, int c, int d, int e, int f) {
     public static final int SHOW = 1, HIDE = 2, TAP_KEY = 3, KEY = 4, TEXT = 5,
-            MOUSE = 6, WHEEL = 7, BLUR = 8, FOCUS = 9, RELOAD = 10, IMPORT_COOKIES = 11;
+            MOUSE = 6, WHEEL = 7, BLUR = 8, FOCUS = 9, RELOAD = 10, IMPORT_COOKIES = 11, VOLUME = 12;
     public static final int MAX_COOKIE_PAYLOAD = 2 * 1024 * 1024;
     public BrowserEvent(int kind, int value) { this(kind, value, 0, 0, 0, 0, 0); }
     public void write(DataOutputStream out) throws IOException {

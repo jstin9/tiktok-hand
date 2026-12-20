@@ -11,7 +11,7 @@ import static java.awt.event.KeyEvent.*;
 enum PhoneKeys {
     SHOW("show", KEY_F8, 0), INTERACT("interact", KEY_F9, 0),
     NEXT("next", MOUSE_BUTTON_4, VK_DOWN), PREVIOUS("previous", MOUSE_BUTTON_5, VK_UP),
-    PLAY("play", KEY_P, VK_SPACE), MUTE("mute", KEY_M, VK_M);
+    PLAY("play", KEY_P, VK_SPACE), MUTE("mute", KEY_M, VK_M), LIKE("like", KEY_K, VK_L);
 
     final String label;
     final int defaultCode, browserKey;

@@ -33,6 +33,7 @@ public final class ChromeMain {
     private volatile long lastStreamFrame;
     private volatile boolean visible = true;
     private volatile boolean pendingHomeReload;
+    private volatile int volumePercent = 100;
     private final java.util.concurrent.atomic.AtomicInteger autoRetries = new java.util.concurrent.atomic.AtomicInteger();
     private final BlockingQueue<ChromeConnection.ScreencastFrame> latestFrame = new ArrayBlockingQueue<>(1);
 
@@ -144,6 +145,7 @@ public final class ChromeMain {
             if (primary) {
                 call(page,"Runtime.addBinding","name","phoneVideoTiming");
                 call(page,"Page.addScriptToEvaluateOnNewDocument","source",VIDEO_TIMING_SCRIPT);
+                call(page,"Page.addScriptToEvaluateOnNewDocument","source",VOLUME_SCRIPT);
                 mainFrame = str(call(page,"Page.getFrameTree").getAsJsonObject("frameTree").getAsJsonObject("frame"),"id");
                 call(page,"Emulation.setDeviceMetricsOverride","width",VIEW_WIDTH,"height",VIEW_HEIGHT,
                         "deviceScaleFactor",DEVICE_SCALE,"mobile",false);
@@ -246,6 +248,7 @@ public final class ChromeMain {
                         } else if (TikTokSites.allowed(url,true)) {
                             autoRetries.set(0);
                             frames.status(1);
+                            applyVolumeAsync();
                         } else if (!url.equals("about:blank")) Thread.startVirtualThread(this::navigateHome);
                     }
                 }
@@ -442,6 +445,25 @@ public final class ChromeMain {
         })()
         """;
 
+    private static final String VOLUME_SCRIPT = """
+        (() => {
+          if (window !== top) return;
+          if (typeof window.__phoneVolume !== 'number') window.__phoneVolume = 1;
+          const sync = el => {
+            if (!(el instanceof HTMLMediaElement)) return;
+            const target = window.__phoneVolume;
+            if (Math.abs(el.volume - target) > 0.005) el.volume = target;
+          };
+          window.__phoneApplyVolume = v => {
+            window.__phoneVolume = Math.max(0, Math.min(1, v));
+            document.querySelectorAll('video,audio').forEach(sync);
+          };
+          for (const evt of ['loadedmetadata', 'play', 'playing', 'volumechange']) {
+            addEventListener(evt, e => sync(e.target), true);
+          }
+        })()
+        """;
+
     private static final String FOCUS_SCRIPT = """
         (() => {
           const report = () => {
@@ -487,6 +509,10 @@ public final class ChromeMain {
             }
             case BrowserEvent.RELOAD -> {
                 if (visible) reloadPage();
+            }
+            case BrowserEvent.VOLUME -> {
+                volumePercent = Math.clamp(e.a(), 0, 100);
+                applyVolume();
             }
             case BrowserEvent.FOCUS -> call(page,"Page.bringToFront");
             case BrowserEvent.BLUR -> call(page,"Runtime.evaluate","expression","document.activeElement?.blur()");
@@ -541,6 +567,22 @@ public final class ChromeMain {
         } catch (RuntimeException failure) {
             System.err.println("Failed to import TikTok cookies: " + failure.getMessage());
         }
+    }
+
+    private void applyVolume() {
+        if (page == null) return;
+        double level = volumePercent / 100.0;
+        String expr = String.format(java.util.Locale.ROOT,
+                "window.__phoneApplyVolume ? window.__phoneApplyVolume(%.4f) : (window.__phoneVolume = %.4f)",
+                level, level);
+        try {
+            call(page, "Runtime.evaluate", "expression", expr);
+        } catch (IllegalStateException ignored) { /* Page navigating or closing. */ }
+    }
+
+    private void applyVolumeAsync() {
+        if (volumePercent == 100) return;
+        Thread.startVirtualThread(this::applyVolume);
     }
 
     private void reloadPage() {

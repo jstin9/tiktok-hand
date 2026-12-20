@@ -88,6 +88,10 @@ final class PhoneBrowser implements AutoCloseable {
             process = launched;
             frames = buffer;
             input = new DataOutputStream(new BufferedOutputStream(launched.getOutputStream()));
+            if (PhoneSettings.volume() != 100) {
+                new BrowserEvent(BrowserEvent.VOLUME, PhoneSettings.volume()).write(input);
+                input.flush();
+            }
             Thread.startVirtualThread(() -> {
                 try (var stream = new DataInputStream(new BufferedInputStream(launched.getInputStream(), 256 * 1024))) {
                     buffer.read(stream);

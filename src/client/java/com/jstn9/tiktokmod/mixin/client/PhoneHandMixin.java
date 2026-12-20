@@ -1,8 +1,12 @@
 package com.jstn9.tiktokmod.mixin.client;
 
+import com.jstn9.tiktokmod.client.PhoneAnimator;
 import com.jstn9.tiktokmod.client.PhoneRenderer;
+import com.jstn9.tiktokmod.client.PhoneSettings;
 import com.jstn9.tiktokmod.client.TiktokmodClient;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import org.joml.Matrix4f;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.state.level.*;
 import net.minecraft.world.InteractionHand;
@@ -30,11 +34,24 @@ abstract class PhoneHandMixin {
     private void phone(float delta, PoseStack pose, SubmitNodeCollector nodes, PlayerRenderState player,
                        FirstPersonHandsAndItemsRenderState hands, CallbackInfo ci) {
         if (!TiktokmodClient.handVisible() || player.avatarRenderState == null || hands.isScoping) return;
-        if (!player.avatarRenderState.isInvisible) {
-            pose.pushPose();
-            renderPlayerArm(pose, nodes, player.avatarRenderState.lightCoords, 0, 0, HumanoidArm.LEFT, player);
-            pose.popPose();
+        boolean stabilized = PhoneSettings.stabilize();
+        PoseStack activePose;
+        if (stabilized) {
+            // Cancel GameRenderer's bobView & bobHurt only for the phone hand while leaving the world & right hand untouched.
+            activePose = new PoseStack();
+            activePose.mulPose(new Matrix4f(RenderSystem.getModelViewStack()).invert());
+        } else {
+            activePose = pose;
         }
-        PhoneRenderer.submit(pose, nodes);
+        activePose.pushPose();
+        PhoneAnimator.applyHandPose(activePose, player, hands, stabilized);
+        int light = player.avatarRenderState.lightCoords;
+        if (!player.avatarRenderState.isInvisible) {
+            activePose.pushPose();
+            renderPlayerArm(activePose, nodes, light, 0, 0, HumanoidArm.LEFT, player);
+            activePose.popPose();
+        }
+        PhoneRenderer.submit(activePose, nodes, light);
+        activePose.popPose();
     }
 }
