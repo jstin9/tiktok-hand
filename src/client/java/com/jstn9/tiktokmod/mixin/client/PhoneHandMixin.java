@@ -28,10 +28,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /*@Mixin(ItemInHandRenderer.class)*/
 //?}
 abstract class PhoneHandMixin {
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*@Shadow private void submitPlayerArm(PoseStack pose, SubmitNodeCollector nodes, int light,
+                             float equip, float swing, InteractionHand hand, HumanoidArm arm, PlayerRenderState player) { throw new AssertionError(); }
+
+    private void drawLeftArm(PoseStack pose, SubmitNodeCollector nodes, int light, PlayerRenderState player) {
+        submitPlayerArm(pose, nodes, light, 0, 0, null, HumanoidArm.LEFT, player);
+    }*/
+    //?} elif >=26.3 {
     @Shadow private void renderPlayerArm(PoseStack pose, SubmitNodeCollector nodes, int light,
                              float equip, float swing, HumanoidArm arm, PlayerRenderState player) { throw new AssertionError(); }
 
+    private void drawLeftArm(PoseStack pose, SubmitNodeCollector nodes, int light, PlayerRenderState player) {
+        renderPlayerArm(pose, nodes, light, 0, 0, HumanoidArm.LEFT, player);
+    }
+    //?} else {
+    /*@Shadow private void renderPlayerArm(PoseStack pose, SubmitNodeCollector nodes, int light,
+                             float equip, float swing, HumanoidArm arm) { throw new AssertionError(); }*/
+    //?}
+
+    //? if >=26.3 {
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void hideLeftItem(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float delta,
                           float pitch, InteractionHand hand, float swing, ItemStack item, float equip,
@@ -59,15 +75,12 @@ abstract class PhoneHandMixin {
         int light = player.avatarRenderState.lightCoords;
         if (!player.avatarRenderState.isInvisible) {
             activePose.pushPose();
-            renderPlayerArm(activePose, nodes, light, 0, 0, HumanoidArm.LEFT, player);
+            drawLeftArm(activePose, nodes, light, player);
             activePose.popPose();
         }
         PhoneRenderer.submit(activePose, nodes, light);
         activePose.popPose();
     }
-    //?} else {
-    /*@Shadow private void renderPlayerArm(PoseStack pose, SubmitNodeCollector nodes, int light,
-                             float equip, float swing, HumanoidArm arm) { throw new AssertionError(); }*/
     //?}
 
     //? if =26.2 {
@@ -88,7 +101,8 @@ abstract class PhoneHandMixin {
     //? if =26.2 {
     /*@Inject(method = "submitHandsWithItems", at = @At("RETURN"))*/
     //?} elif <26.2 {
-    /*@Inject(method = "renderHandsWithItems", at = @At("RETURN"))*/
+    /*@Inject(method = "renderHandsWithItems", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;renderAllFeatures()V"))*/
     //?}
     //? if <26.3 {
     /*private void phone(float delta, PoseStack pose, SubmitNodeCollector nodes, LocalPlayer player,
