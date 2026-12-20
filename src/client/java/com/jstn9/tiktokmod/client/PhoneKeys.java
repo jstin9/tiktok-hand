@@ -26,7 +26,11 @@ enum PhoneKeys {
     static void register() {
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tiktokmod", "phone"));
         for (var action : values()) {
+            //? if >=26.3 {
             var type = action == NEXT || action == PREVIOUS ? InputConstants.Type.MOUSE : InputConstants.Type.KEYBOARD;
+            //?} else {
+            /*var type = action == NEXT || action == PREVIOUS ? InputConstants.Type.MOUSE : InputConstants.Type.KEYSYM;*/
+            //?}
             action.binding = KeyMappingHelper.registerKeyMapping(
                     new KeyMapping("key.tiktokmod." + action.label, type, action.defaultCode, category));
         }

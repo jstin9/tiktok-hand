@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.input.CharacterEvent;
@@ -70,7 +71,7 @@ final class PhoneScreen extends Screen {
                 .bounds(right, 2, buttonWidth, 18).build();
         chromePath = Button.builder(Component.translatable("tiktokmod.path_button"), button -> {
             var dir = FabricLoader.getInstance().getGameDir().resolve("tiktokmod");
-            minecraft.gui.setScreen(new ChromeSetupScreen(dir, PhoneKeys.INTERACT, true));
+            TiktokmodClient.openScreen(minecraft, new ChromeSetupScreen(dir, PhoneKeys.INTERACT, true));
         }).bounds(start, 22, buttonWidth, 18).build();
         reload = Button.builder(Component.translatable("tiktokmod.reload"),
                 button -> send(new BrowserEvent(BrowserEvent.RELOAD, 0))).bounds(right, 22, buttonWidth, 18).build();
@@ -215,8 +216,8 @@ final class PhoneScreen extends Screen {
     }
 
     private void confirmClearSession() {
-        minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
-            minecraft.gui.setScreen(new PhoneScreen());
+        TiktokmodClient.openScreen(minecraft, new ConfirmScreen(confirmed -> {
+            TiktokmodClient.openScreen(minecraft, new PhoneScreen());
             if (confirmed) TiktokmodClient.clearSession(minecraft);
         }, Component.translatable("tiktokmod.session_clear"),
                 Component.translatable("tiktokmod.session_confirm"),
@@ -226,8 +227,29 @@ final class PhoneScreen extends Screen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
+    //? if >=26.3 {
     @Override public boolean isInputCaptured() { return true; }
+    //?}
+
+    //? if >=26.4 {
+    /*private static void drawWidget(AbstractWidget widget, GuiGraphicsExtractor g, int x, int y, float tick) {
+        widget.extractRenderState(g);
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        renderPhone(g, 0, 0, 0f);
+    }*/
+    //?} else {
+    private static void drawWidget(AbstractWidget widget, GuiGraphicsExtractor g, int x, int y, float tick) {
+        widget.extractRenderState(g, x, y, tick);
+    }
+
     @Override public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float tick) {
+        renderPhone(g, x, y, tick);
+    }
+    //?}
+
+    private void renderPhone(GuiGraphicsExtractor g, int x, int y, float tick) {
         var browser = TiktokmodClient.BROWSER;
         boolean busy = browser.busy();
         boolean loggingIn = browser.loggingIn();
@@ -240,16 +262,16 @@ final class PhoneScreen extends Screen {
         decoder.active = !busy;
         Component decoderText = decoderLabel();
         if (decoder.getMessage() != decoderText) decoder.setMessage(decoderText);
-        decoder.extractRenderState(g, x, y, tick);
+        drawWidget(decoder, g, x, y, tick);
         if (settingsToggle != null) {
             Component toggleText = settingsOverlayOpen ? SETTINGS_CLOSE : SETTINGS_OPEN;
             if (settingsToggle.getMessage() != toggleText) settingsToggle.setMessage(toggleText);
-            settingsToggle.extractRenderState(g, x, y, tick);
+            drawWidget(settingsToggle, g, x, y, tick);
         }
-        login.extractRenderState(g, x, y, tick);
-        clearSession.extractRenderState(g, x, y, tick);
-        chromePath.extractRenderState(g, x, y, tick);
-        reload.extractRenderState(g, x, y, tick);
+        drawWidget(login, g, x, y, tick);
+        drawWidget(clearSession, g, x, y, tick);
+        drawWidget(chromePath, g, x, y, tick);
+        drawWidget(reload, g, x, y, tick);
         var style = PhoneSettings.caseStyle();
         if (style.neonAccent) {
             int outer = bezel + 1;
@@ -279,17 +301,21 @@ final class PhoneScreen extends Screen {
             g.fill(panelX - 1, panelY - 1, panelX + panelW + 1, panelY + panelH + 1, 0xff343840);
             g.fill(panelX, panelY, panelX + panelW, panelY + panelH, bg);
             g.textWithWordWrap(font, PANEL_TITLE, panelX + 6, panelY + 5, panelW - 12, -1, true);
-            for (var slider : sliders) slider.extractRenderState(g, x, y, tick);
-            stabilizeButton.extractRenderState(g, x, y, tick);
-            caseButton.extractRenderState(g, x, y, tick);
-            resetHand.extractRenderState(g, x, y, tick);
+            for (var slider : sliders) drawWidget(slider, g, x, y, tick);
+            drawWidget(stabilizeButton, g, x, y, tick);
+            drawWidget(caseButton, g, x, y, tick);
+            drawWidget(resetHand, g, x, y, tick);
         }
     }
 
     @Override public boolean keyPressed(KeyEvent key) {
         if (key.key() == KEY_ESCAPE) { onClose(); return true; }
         var buffer = TiktokmodClient.BROWSER.frames();
+        //? if >=26.3 {
         boolean typing = buffer != null && buffer.editing() && key.keycode() >= 32 && key.keycode() < 0x40000000;
+        //?} else {
+        /*boolean typing = buffer != null && buffer.editing() && key.key() >= 32 && key.key() < 256;*/
+        //?}
         for (var action : PhoneKeys.values()) {
             if (action.binding.matches(key) && !typing) {
                 if (shortcuts.add(key.key())) TiktokmodClient.activate(minecraft, action);
@@ -333,11 +359,19 @@ final class PhoneScreen extends Screen {
             case KEY_LCONTROL, KEY_RCONTROL -> VK_CONTROL;
             case KEY_LSHIFT, KEY_RSHIFT -> VK_SHIFT;
             case KEY_LALT, KEY_RALT -> VK_ALT;
+            //? if >=26.3 {
             case KEY_LGUI, KEY_RGUI -> VK_META;
             default -> {
                 if (key.key() >= KEY_F1 && key.key() <= KEY_F12) yield VK_F1 + key.key() - KEY_F1;
                 yield Character.isValidCodePoint(key.keycode()) ? getExtendedKeyCodeForChar(key.keycode()) : VK_UNDEFINED;
             }
+            //?} else {
+            /*case KEY_LSUPER, KEY_RSUPER -> VK_META;
+            default -> {
+                if (key.key() >= KEY_F1 && key.key() <= KEY_F12) yield VK_F1 + key.key() - KEY_F1;
+                yield key.key() >= 32 && key.key() < 256 ? getExtendedKeyCodeForChar(key.key()) : VK_UNDEFINED;
+            }*/
+            //?}
         };
     }
 
@@ -371,9 +405,10 @@ final class PhoneScreen extends Screen {
         for (var action : PhoneKeys.values()) {
             if (action.binding.matchesMouse(mouse)) { TiktokmodClient.activate(minecraft, action); return true; }
         }
-        if (!inside(mouse.x(), mouse.y()) || mouse.button() < 1 || mouse.button() > 3) return true;
-        buttons |= InputEvent.getMaskForButton(mouse.button());
-        mouse(MouseEvent.MOUSE_PRESSED, mouse, twice ? 2 : 1);
+        int button = awtButton(mouse.button());
+        if (!inside(mouse.x(), mouse.y()) || button == 0) return true;
+        buttons |= InputEvent.getMaskForButton(button);
+        mouse(MouseEvent.MOUSE_PRESSED, mouse, button, twice ? 2 : 1);
         return true;
     }
 
@@ -387,18 +422,28 @@ final class PhoneScreen extends Screen {
             }
             return true;
         }
-        if (mouse.button() < 1 || mouse.button() > 3) return true;
-        int mask = InputEvent.getMaskForButton(mouse.button());
+        int button = awtButton(mouse.button());
+        if (button == 0) return true;
+        int mask = InputEvent.getMaskForButton(button);
         if ((buttons & mask) != 0) {
             buttons &= ~mask;
-            mouse(MouseEvent.MOUSE_RELEASED, mouse, 1);
+            mouse(MouseEvent.MOUSE_RELEASED, mouse, button, 1);
         }
         return true;
     }
 
-    private void mouse(int type, MouseButtonEvent mouse, int count) {
+    private static int awtButton(int mcButton) {
+        return switch (mcButton) {
+            case MOUSE_BUTTON_LEFT -> 1;
+            case MOUSE_BUTTON_MIDDLE -> 2;
+            case MOUSE_BUTTON_RIGHT -> 3;
+            default -> 0;
+        };
+    }
+
+    private void mouse(int type, MouseButtonEvent mouse, int button, int count) {
         locate(mouse.x(), mouse.y());
-        send(new BrowserEvent(BrowserEvent.MOUSE, type, mouseX, mouseY, mouse.button(),
+        send(new BrowserEvent(BrowserEvent.MOUSE, type, mouseX, mouseY, button,
                 buttons | modifiers(mouse.modifiers()), count));
     }
 
@@ -418,9 +463,9 @@ final class PhoneScreen extends Screen {
             activeSlider.mouseDragged(event, dx, dy);
             return true;
         }
-        int button = event.button();
-        if (button >= 1 && button <= 3 && (buttons & InputEvent.getMaskForButton(button)) != 0) {
-            mouse(MouseEvent.MOUSE_DRAGGED, event, 0);
+        int button = awtButton(event.button());
+        if (button != 0 && (buttons & InputEvent.getMaskForButton(button)) != 0) {
+            mouse(MouseEvent.MOUSE_DRAGGED, event, button, 0);
             hovering = inside(event.x(), event.y());
         }
         return true;

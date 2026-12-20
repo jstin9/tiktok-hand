@@ -2,8 +2,6 @@ package com.jstn9.tiktokmod.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
-import net.minecraft.client.renderer.state.level.PlayerRenderState;
 
 /** Drives smooth pull-out/put-away, walk bobbing, camera sway, swipe nudge, and like feedback animations. */
 public final class PhoneAnimator {
@@ -66,8 +64,7 @@ public final class PhoneAnimator {
     }
 
     /** Applies synchronized hand + phone transform (pull-out/put-away, user offset, sway, swipe, like). */
-    public static void applyHandPose(PoseStack pose, PlayerRenderState player,
-                                     FirstPersonHandsAndItemsRenderState hands, boolean stabilized) {
+    public static void applyHandPose(PoseStack pose, float swayDeltaX, float swayDeltaY, boolean stabilized) {
         step();
         float drop = 1f - easedProgress();
         float x = PhoneSettings.handOffsetX();
@@ -80,13 +77,13 @@ public final class PhoneAnimator {
         // When optical stabilization is ON, vanilla bobView & bobHurt are cancelled cleanly.
         // Keep only a tiny silky gimbal follow on camera turns so video stays rock-steady while sprinting.
         if (stabilized) {
-            float swayPitch = Math.clamp((hands.viewXRot - hands.xBob) * 0.025f, -0.9f, 0.9f);
-            float swayYaw = Math.clamp((hands.viewYRot - hands.yBob) * 0.025f, -1.1f, 1.1f);
+            float swayPitch = Math.clamp(swayDeltaX * 0.025f, -0.9f, 0.9f);
+            float swayYaw = Math.clamp(swayDeltaY * 0.025f, -1.1f, 1.1f);
             pitch += swayPitch;
             yaw += swayYaw;
         } else {
-            float swayPitch = Math.clamp((hands.viewXRot - hands.xBob) * 0.055f, -2.0f, 2.0f);
-            float swayYaw = Math.clamp((hands.viewYRot - hands.yBob) * 0.055f, -2.4f, 2.4f);
+            float swayPitch = Math.clamp(swayDeltaX * 0.055f, -2.0f, 2.0f);
+            float swayYaw = Math.clamp(swayDeltaY * 0.055f, -2.4f, 2.4f);
             x -= swayYaw * 0.0035f;
             y += swayPitch * 0.0025f;
             pitch += swayPitch;
@@ -117,9 +114,15 @@ public final class PhoneAnimator {
         }
 
         pose.translate(x, y, z);
+        //? if >=26.3 {
         if (yaw != 0f) pose.rotateDegrees(Axis.YP, yaw);
         if (pitch != 0f) pose.rotateDegrees(Axis.XP, pitch);
         if (roll != 0f) pose.rotateDegrees(Axis.ZP, roll);
+        //?} else {
+        /*if (yaw != 0f) pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        if (pitch != 0f) pose.mulPose(Axis.XP.rotationDegrees(pitch));
+        if (roll != 0f) pose.mulPose(Axis.ZP.rotationDegrees(roll));*/
+        //?}
     }
 
     public static float likeScale() {

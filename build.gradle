@@ -1,9 +1,9 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.19.4'
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
     id 'maven-publish'
 }
 
-version = project.mod_version
+version = "${project.mod_version}+${stonecutter.current.project}"
 group = project.maven_group
 base { archivesName = project.archives_base_name }
 
@@ -15,6 +15,9 @@ loom {
             sourceSet sourceSets.client
         }
     }
+    runConfigs.all {
+        runDir = '../../run'
+    }
 }
 
 dependencies {
@@ -24,7 +27,11 @@ dependencies {
 }
 
 processResources {
-    def versions = [version: version, minecraft_version: minecraft_version, loader_version: loader_version]
+    def versions = [
+            version: version,
+            minecraft_range: project.minecraft_range,
+            loader_version: project.loader_version
+    ]
     inputs.properties(versions)
     filesMatching('fabric.mod.json') { expand(versions) }
 }
@@ -38,7 +45,7 @@ java {
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
-jar { from('LICENSE.txt') }
+jar { from(rootProject.file('LICENSE.txt')) }
 
 publishing {
     publications {
@@ -56,5 +63,5 @@ tasks.register('tiktokLogin', JavaExec) {
     classpath = sourceSets.client.output.classesDirs
     mainClass = 'com.jstn9.tiktokmod.browser.ChromeLogin'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
-    args layout.projectDirectory.dir('run/tiktokmod').asFile.absolutePath
+    args rootProject.layout.projectDirectory.dir('run/tiktokmod').asFile.absolutePath
 }

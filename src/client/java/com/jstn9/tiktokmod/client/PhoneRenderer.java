@@ -21,8 +21,13 @@ public final class PhoneRenderer {
     public static void submit(PoseStack stack, SubmitNodeCollector nodes, int light) {
         stack.pushPose();
         stack.translate(-.32f, -.14f, -.74f);
+        //? if >=26.3 {
         stack.rotateDegrees(Axis.YP, 12);
         stack.rotateDegrees(Axis.XP, -4);
+        //?} else {
+        /*stack.mulPose(Axis.YP.rotationDegrees(12));
+        stack.mulPose(Axis.XP.rotationDegrees(-4));*/
+        //?}
         float scale = PhoneSettings.handScale() * PhoneAnimator.likeScale();
         if (scale != 1f) stack.scale(scale, scale, scale);
 

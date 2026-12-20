@@ -1,6 +1,6 @@
 # Tiktok Hand
 
-A lightweight, **client-side** Minecraft `26.3` Fabric mod that puts a working smartphone with TikTok in your left hand — built from the ground up with **privacy, isolation, and transparency** in mind.
+A lightweight, **client-side** Minecraft `26.1 – 26.4.1` Fabric mod that puts a working smartphone with TikTok in your left hand — built from the ground up with **privacy, isolation, and transparency** in mind.
 
 Works on **Windows**, **Linux**, and **macOS**. Player items, off-hand slots, and server state are never modified.
 
@@ -22,9 +22,9 @@ Because this mod runs a real local Chromium/Chrome instance, it is designed so y
 
 ## Requirements
 
-- **Minecraft:** `26.3`
-- **Fabric Loader:** `0.20.1+`
-- **Fabric API:** `0.166.2+26.3`
+- **Minecraft:** `26.1`, `26.2`, `26.3`, or `26.4 / 26.4.1` (download the matching JAR)
+- **Fabric Loader:** `0.18.4+` (`26.1`) / `0.20.1+` (`26.2 – 26.4.1`)
+- **Fabric API:** matching your Minecraft version
 - **Java:** `25+`
 - **Browser:** Google Chrome (or another Chromium-based browser with H.264/AAC support)
 
@@ -63,15 +63,17 @@ Inside `F9`, you also have quick controls for **Sign in / Cancel sign-in**, **Cl
 
 ## Building from Source
 
-```bash
-# Linux / macOS
-./gradlew build
+This repository uses [Stonecutter](https://stonecutter.kikugie.dev/) to build all supported Minecraft versions from a single codebase:
 
-# Windows
-gradlew.bat build
+```bash
+# Build all versions (26.1, 26.2, 26.3, 26.4.1) into build/libs/
+./gradlew buildAll
+
+# Build a single version
+./gradlew :26.3:build
 ```
 
-The compiled JAR is placed in `build/libs/`. To run a development client: `./gradlew runClient`.
+The compiled JARs are placed in `build/libs/`. To run a development client: `./gradlew :26.3:runClient`.
 
 ---
 
@@ -87,7 +89,7 @@ The compiled JAR is placed in `build/libs/`. To run a development client: `./gra
 
 ### О моде
 
-Лёгкий **клиентский** мод для Minecraft `26.3` (Fabric), добавляющий в левую руку смартфон с рабочим TikTok на базе локально установленного Chrome. Работает на **Windows**, **Linux** и **macOS**. Предметы игрока и состояние сервера не затрагиваются.
+Лёгкий **клиентский** мод для Minecraft `26.1 – 26.4.1` (Fabric), добавляющий в левую руку смартфон с рабочим TikTok на базе локально установленного Chrome. Работает на **Windows**, **Linux** и **macOS**. Предметы игрока и состояние сервера не затрагиваются.
 
 ### Безопасность и приватность
 
@@ -102,7 +104,7 @@ The compiled JAR is placed in `build/libs/`. To run a development client: `./gra
 
 ### Запуск и управление
 
-1. Поместите JAR мода и **Fabric API** (`0.166.2+26.3`) в папку `mods` (нужны Minecraft `26.3`, Fabric Loader `0.20.1+`, Java `25+`).
+1. Поместите нужный JAR мода под вашу версию игры и **Fabric API** в папку `mods` (нужны Minecraft `26.1 – 26.4.1`, Fabric Loader и Java `25+`).
 2. В игре нажмите **`F8`** или **`F9`** и выберите `chrome.exe` / Chrome.
 3. Для входа в аккаунт нажмите **`F9` → «Войти в TikTok»** и войдите в открывшемся окне — окно закроется само, а аккаунт сразу откроется в игре. Для очистки данных нажмите **`F9` → «Очистить сессию»**.
 
